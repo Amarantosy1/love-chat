@@ -15,6 +15,7 @@ import buildClassName from '../../../util/buildClassName';
 import captureEscKeyListener from '../../../util/captureEscKeyListener';
 import { captureEvents, SwipeDirection } from '../../../util/captureEvents';
 import { resolveTransitionName } from '../../../util/resolveTransitionName';
+import { useCoupleFocus } from '../../../loveChat/useCoupleFocus';
 
 import useFolderTabs from '../../../hooks/useFolderTabs';
 import useHistoryBack from '../../../hooks/useHistoryBack';
@@ -82,6 +83,9 @@ const ChatFolders = ({
   const transitionRef = useRef<HTMLDivElement>();
 
   const lang = useLang();
+  const coupleFocus = useCoupleFocus();
+  const effectiveStoryRibbonShown = Boolean(isStoryRibbonShown) && !(coupleFocus.enabled && coupleFocus.hideStories);
+  const shouldHideFolders = coupleFocus.enabled && coupleFocus.hideFolders;
 
   const { isAtBeginning, handleScroll, updateScrollState } = useScrolledState();
 
@@ -95,11 +99,11 @@ const ChatFolders = ({
   }, [activeChatFolder, updateScrollState]);
 
   const { ref, shouldRender: shouldRenderStoryRibbon } = useShowTransition({
-    isOpen: isStoryRibbonShown,
+    isOpen: effectiveStoryRibbonShown,
     className: false,
     withShouldRender: true,
   });
-  const isStoryRibbonClosing = !isStoryRibbonShown && shouldRenderStoryRibbon;
+  const isStoryRibbonClosing = !effectiveStoryRibbonShown && shouldRenderStoryRibbon;
 
   const { observe: observeIntersectionForPlaying } = useIntersectionObserver({ rootRef: ref });
 
@@ -213,10 +217,12 @@ const ChatFolders = ({
   });
 
   function renderCurrentTab(isActive: boolean) {
-    const activeFolderId = folderTabs?.[activeChatFolder]?.id ?? ALL_FOLDER_ID;
-    const activeFolder = Object.values(chatFoldersById).find(({ id }) => id === activeFolderId);
-    const isFolder = activeFolder && !isInAllChatsFolder;
-    const isUnreadOnly = unreadOnlyFolderIds?.includes(activeFolderId);
+    const activeFolderId = shouldHideFolders ? ALL_FOLDER_ID : (folderTabs?.[activeChatFolder]?.id ?? ALL_FOLDER_ID);
+    const activeFolder = shouldHideFolders
+      ? undefined
+      : Object.values(chatFoldersById).find(({ id }) => id === activeFolderId);
+    const isFolder = activeFolder && !isInAllChatsFolder && !shouldHideFolders;
+    const isUnreadOnly = shouldHideFolders ? false : unreadOnlyFolderIds?.includes(activeFolderId);
 
     return (
       <ChatList
@@ -227,10 +233,11 @@ const ChatFolders = ({
         isForumPanelOpen={isForumPanelOpen}
         foldersDispatch={foldersDispatch}
         isMainList
-        canDisplayArchive={(hasArchivedChats || hasArchivedStories) && !archiveSettings.isHidden}
+        canDisplayArchive={(hasArchivedChats || hasArchivedStories)
+          && !archiveSettings.isHidden && !(coupleFocus.enabled && coupleFocus.hideArchived)}
         archiveSettings={archiveSettings}
         isFoldersSidebarShown={isFoldersSidebarShown}
-        isStoryRibbonShown={isStoryRibbonShown}
+        isStoryRibbonShown={effectiveStoryRibbonShown}
         withTags
         onScroll={handleScroll}
       />
@@ -238,7 +245,7 @@ const ChatFolders = ({
   }
 
   const hasFolders = folderTabs && folderTabs.length > 1;
-  const shouldRenderFolders = hasFolders && !isFoldersSidebarShown;
+  const shouldRenderFolders = hasFolders && !isFoldersSidebarShown && !shouldHideFolders;
 
   return (
     <div

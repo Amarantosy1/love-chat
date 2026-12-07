@@ -15,6 +15,8 @@ import { IS_TAURI } from '../util/browser/globalEnvironment';
 import { IS_OPEN_IN_NEW_TAB_SUPPORTED } from '../util/browser/windowEnvironment';
 import { isUserId } from '../util/entities/ids';
 import { compact } from '../util/iteratees';
+import { isChatAlwaysAllowed, toggleAllowedChatId } from '../loveChat/coupleConfig';
+import { useCoupleFocus } from '../loveChat/useCoupleFocus';
 import useSelector from './data/useSelector';
 import useLang from './useLang';
 
@@ -69,6 +71,7 @@ const useChatContextActions = ({
   } = getActions();
 
   const lang = useLang();
+  const coupleFocus = useCoupleFocus();
 
   const { isSelf } = user || {};
   const isServiceNotifications = user?.id === SERVICE_NOTIFICATIONS_USER_ID;
@@ -192,9 +195,17 @@ const useChatContextActions = ({
       return compact([actionPin, actionMute]);
     }
 
+    const canManageCoupleAllow = !isChatChannel(chat) && !isChatAlwaysAllowed(chat.id, currentUserId);
+    const isInCoupleWhitelist = coupleFocus.allowedChatIds.includes(chat.id);
+    const actionToggleCoupleAllow = canManageCoupleAllow ? {
+      title: isInCoupleWhitelist ? '移出专属名单' : '加入专属名单',
+      icon: isInCoupleWhitelist ? 'heart-outline' : 'heart',
+      handler: () => toggleAllowedChatId(chat.id),
+    } satisfies MenuItemContextAction : undefined;
+
     if (isInSearch) {
       return compact([
-        actionOpenInNewTab, actionQuickPreview, actionPin, actionAddToFolder, actionMute,
+        actionOpenInNewTab, actionQuickPreview, actionToggleCoupleAllow, actionPin, actionAddToFolder, actionMute,
       ]);
     }
 
@@ -233,6 +244,7 @@ const useChatContextActions = ({
     return compact<MenuItemContextAction>([
       actionOpenInNewTab,
       actionQuickPreview,
+      actionToggleCoupleAllow,
       canManageListPlacement && actionAddToFolder,
       actionMarkAsRead,
       actionMarkAsUnread,
@@ -246,7 +258,7 @@ const useChatContextActions = ({
     chat, isPreview, lang, isSavedDialog, isResolvedPinned, deleteTitle, handleDelete, canChangeFolder,
     handleChatFolderChange, isMuted, handleUnmute, handleMute, isInSearch, chatReadState, topicsReadStates,
     handleReport, user, folderId, isSelf, isServiceNotifications, currentUserId, isInCommunityPanel,
-    isLinkedCommunityCollapsed,
+    isLinkedCommunityCollapsed, coupleFocus.allowedChatIds,
   ]);
 
   return preparedActions;

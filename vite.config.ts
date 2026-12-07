@@ -80,9 +80,10 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     HTTPS_KEY_PATH: httpsKeyPath = '',
   } = env;
   const appEnv = env.APP_ENV || (mode === 'development' ? 'development' : 'production');
-  const defaultAppTitle = `Telegram${appEnv !== 'production' ? ' Beta' : ''}`;
+  const defaultAppTitle = `Love Chat${appEnv !== 'production' ? ' Beta' : ''}`;
   const baseUrl = env.BASE_URL || PRODUCTION_URL;
   const appTitle = env.APP_TITLE || defaultAppTitle;
+  const appName = env.APP_NAME || appTitle;
   const isProductionApp = appEnv === 'production';
   const appleIcon = isProductionApp ? 'apple-touch-icon' : 'apple-touch-icon-dev';
   const publicUrl = new URL(baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);
@@ -109,6 +110,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       // Matches the identity browsers already derive from `start_url` for installed production apps
       id: isProductionApp ? publicUrl.pathname : undefined,
       isProductionApp,
+      appName,
     }),
     viteStaticCopy({ targets: WATCHED_STATIC_COPY_TARGETS }),
     viteStaticCopy({
@@ -186,7 +188,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
 
   setViteEnv({
     TG_APP_ENV: appEnv,
-    TG_APP_NAME: env.APP_NAME || '',
+    TG_APP_NAME: appName,
     TG_APP_TITLE: appTitle,
     TG_PUBLIC_URL: baseUrl,
     TG_CSP: csp,
@@ -196,6 +198,10 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     TG_TELEGRAM_API_HASH: telegramApiHash,
     TG_VAPID_KEY: env.VAPID_KEY || '',
     TG_TEST_SESSION: env.TEST_SESSION || '',
+    TG_WS_PROXY_PATH: env.WS_PROXY_PATH ?? '',
+    TG_COUPLE_ALLOWED_IDS: env.COUPLE_ALLOWED_IDS || '',
+    TG_COUPLE_ALLOWED_USERNAMES: env.COUPLE_ALLOWED_USERNAMES
+      || 'amarantosbot,love_diary_pzyzjq_bot,hermes_amarantosyy_bot,collect_amarantos_bot',
   });
 
   return {

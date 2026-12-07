@@ -1,0 +1,13 @@
+.git
+.cache
+.env
+.env.*
+!.env.example
+dist
+node_modules
+src/lib/gramjs/build
+tauri/target
+dev/perf
+build-contest
+*.log
+.DS_Store

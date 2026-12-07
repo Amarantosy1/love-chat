@@ -5,6 +5,7 @@ import type { ApiSponsoredMessage } from '../../../api/types';
 import type { MessageListType } from '../../../types';
 
 import { selectBot, selectSponsoredMessage } from '../../../global/selectors';
+import { useCoupleFocus } from '../../../loveChat/useCoupleFocus';
 import { renderTextWithEntities } from '../../common/helpers/renderTextWithEntities';
 
 import useContextMenuHandlers from '../../../hooks/useContextMenuHandlers';
@@ -46,8 +47,14 @@ const BotAdPane = ({
   } = getActions();
 
   const lang = useLang();
+  const coupleFocus = useCoupleFocus();
 
-  const isOpen = Boolean(isBot && sponsoredMessage && messageListType === 'thread');
+  const isOpen = Boolean(
+    isBot
+    && sponsoredMessage
+    && messageListType === 'thread'
+    && !(coupleFocus.enabled && coupleFocus.hidePromosAndAds),
+  );
 
   const { sponsoredMessage: renderingSponsoredMessage } = useFrozenProps({ sponsoredMessage }, !isOpen);
 

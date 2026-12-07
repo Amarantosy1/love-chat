@@ -16,6 +16,8 @@ const VIBRATION_PATTERN = [200, 100, 200];
 const PUSH_EVENT_LOCK = 'tt-push-events';
 const DEDUPLICATION_TIMEOUT_MS = 60 * 1000;
 const NOTIFICATION_ICON = 'icon-192x192.png';
+const IOS_SYNC_TAG = 'love-chat-sync';
+const IOS_SYNC_CLOSE_DELAY_MS = 1500;
 const SERVICE_PUSH_KEYS = new Set([
   'DC_UPDATE', 'SESSION_REVOKE', 'GEO_LIVE_PENDING', 'MESSAGE_MUTED', 'LOCKED_MESSAGE',
 ]);
@@ -26,26 +28,73 @@ const shownNotifications = new Map<string, number>();
 
 export function handlePush(e: PushEvent) {
   // A read/delete event follows any earlier push that is still waiting for a client acknowledgement
-  e.waitUntil(navigator.locks.request(PUSH_EVENT_LOCK, () => processPush(e)).catch(() => undefined));
+  e.waitUntil(navigator.locks.request(PUSH_EVENT_LOCK, () => processPushWithIosGuard(e)).catch(() => undefined));
 }
 
-async function processPush(e: PushEvent) {
+async function processPushWithIosGuard(e: PushEvent) {
+  const didShow = await processPush(e);
+  if (didShow) return;
+
+  if (await isApplePushEnvironment()) {
+    await showIosSyncFallbackNotification();
+  }
+}
+
+async function isApplePushEnvironment() {
+  const ua = self.navigator?.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+
+  const subscription = await self.registration.pushManager?.getSubscription().catch(() => undefined);
+  return Boolean(subscription?.endpoint.includes('web.push.apple.com'));
+}
+
+async function showIosSyncFallbackNotification() {
+  await self.registration.showNotification(APP_NAME, {
+    body: '消息状态已同步',
+    tag: IOS_SYNC_TAG,
+    silent: true,
+    icon: NOTIFICATION_ICON,
+  });
+
+  setTimeout(() => {
+    void self.registration.getNotifications({ tag: IOS_SYNC_TAG }).then((items) => {
+      items.forEach((item) => item.close());
+    }).catch(() => undefined);
+  }, IOS_SYNC_CLOSE_DELAY_MS);
+}
+
+async function syncAppBadgeFromNotifications() {
+  if (!('setAppBadge' in self.navigator) && !('clearAppBadge' in self.navigator)) return;
+  try {
+    const notifications = await self.registration.getNotifications();
+    const activeCount = notifications.filter((item) => item.tag !== IOS_SYNC_TAG).length;
+    if (activeCount > 0) {
+      await self.navigator.setAppBadge?.(activeCount);
+    } else {
+      await self.navigator.clearAppBadge?.();
+    }
+  } catch {
+    // Ignore badge API errors on unsupported platforms
+  }
+}
+
+async function processPush(e: PushEvent): Promise<boolean> {
   const envelope = parsePushEnvelope(e.data?.json());
   const state = await readPushState();
-  if (!envelope || !state || state.isPaused) return;
+  if (!envelope || !state || state.isPaused) return false;
   const keyId = 'p' in envelope ? readPushKeyId(envelope.p) : undefined;
   const userHash = 'user_id' in envelope ? await hashPushValue(envelope.user_id) : undefined;
   const account = Object.values(state.accounts).find((candidate) => (
     keyId ? candidate.keyId === keyId : candidate.userHash === userHash
   ));
-  if (!account?.isEnabled) return;
+  if (!account?.isEnabled) return false;
 
   if (!('p' in envelope)) {
     if (CLEANUP_PUSH_KEYS.has(envelope.loc_key)) {
       await navigator.locks.request(PUSH_DISPLAY_LOCK, () => closePushNotifications(account, envelope));
-      return;
+      return false;
     }
-    if (envelope.mute || SERVICE_PUSH_KEYS.has(envelope.loc_key)) return;
+    if (envelope.mute || SERVICE_PUSH_KEYS.has(envelope.loc_key)) return false;
   }
 
   const target = 'p' in envelope ? undefined : getPushTarget(envelope);
@@ -56,7 +105,7 @@ async function processPush(e: PushEvent) {
     kind: target?.kind,
     p: 'p' in envelope ? envelope.p : undefined,
   })));
-  if (claims.some(Boolean)) return;
+  if (claims.some(Boolean)) return false;
 
   const notification: PushNotification = 'p' in envelope ? {
     slot: account.slot,
@@ -73,7 +122,8 @@ async function processPush(e: PushEvent) {
     body: envelope.description || envelope.message || state.hiddenMessage,
     isSilent: envelope.custom.silent === '1',
   };
-  await showNotification(notification, state.revision);
+  const shownId = await showNotification(notification, state.revision);
+  return Boolean(shownId);
 }
 
 async function showNotification(notification: PushNotification, revision?: string, isLocal?: boolean) {
@@ -124,6 +174,9 @@ async function showNotification(notification: PushNotification, revision?: strin
     };
     await self.registration.showNotification(data.title, options);
     shownNotifications.set(id, now);
+    if (!isLocal) {
+      await syncAppBadgeFromNotifications();
+    }
     return id;
   });
 }
@@ -159,7 +212,12 @@ function requestPushClaim(client: Client, payload: unknown): Promise<boolean> {
 
 export function handleNotificationClick(e: NotificationEvent) {
   e.notification.close();
-  e.waitUntil(openNotification(e.notification.data).catch(() => undefined));
+  e.waitUntil(
+    Promise.all([
+      openNotification(e.notification.data),
+      syncAppBadgeFromNotifications(),
+    ]).catch(() => undefined),
+  );
 }
 
 async function openNotification(data: PushNotification) {
@@ -292,6 +350,7 @@ async function closeNotifications(
       && data.kind !== 'story' && (!kind || data.kind === kind)
       && data.messageId && data.messageId <= maxId)) notification.close();
   });
+  await syncAppBadgeFromNotifications();
 }
 
 async function closePushNotifications(account: PushAccount, push: PushData) {

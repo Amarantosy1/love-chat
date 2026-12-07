@@ -18,6 +18,9 @@ interface ImportMetaEnv {
   readonly TG_TELEGRAM_API_ID?: string;
   readonly TG_TEST_SESSION?: string;
   readonly TG_VAPID_KEY?: string;
+  readonly TG_WS_PROXY_PATH?: string;
+  readonly TG_COUPLE_ALLOWED_IDS?: string;
+  readonly TG_COUPLE_ALLOWED_USERNAMES?: string;
 }
 
 declare namespace React {
@@ -207,7 +210,13 @@ interface HTMLElement {
 
 interface Navigator {
   // PWA badging extensions https://w3c.github.io/badging/
-  setAppBadge?(count: number): Promise<void>;
+  setAppBadge?(count?: number): Promise<void>;
+  clearAppBadge?(): Promise<void>;
+}
+
+interface WorkerNavigator {
+  setAppBadge?(count?: number): Promise<void>;
+  clearAppBadge?(): Promise<void>;
 }
 
 type Undefined<T> = {

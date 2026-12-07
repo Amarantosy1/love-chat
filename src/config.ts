@@ -16,6 +16,9 @@ export const WEB_VERSION_BASE = 'https://web.telegram.org/'; // Used to redirect
 export const BASE_URL = import.meta.env.TG_PUBLIC_URL;
 export const ACCOUNT_QUERY = 'account';
 export const VAPID_SERVER_KEY = import.meta.env.TG_VAPID_KEY;
+export const WS_PROXY_PATH = import.meta.env.TG_WS_PROXY_PATH || '';
+export const COUPLE_ALLOWED_IDS_RAW = import.meta.env.TG_COUPLE_ALLOWED_IDS || '';
+export const COUPLE_ALLOWED_USERNAMES_RAW = import.meta.env.TG_COUPLE_ALLOWED_USERNAMES || '';
 
 export const IS_TEST = APP_ENV === 'test';
 export const IS_PERF = APP_ENV === 'perf';

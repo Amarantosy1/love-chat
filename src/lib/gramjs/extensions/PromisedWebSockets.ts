@@ -1,6 +1,40 @@
 import { Mutex } from 'async-mutex';
 
+import { WS_PROXY_PATH } from '../../../config';
 import { concat } from '../../../util/encoding/buffer';
+
+const TG_WS_HOST_RE = /^((?:zws[1-5]|pluto|venus|aurora|vesta|flora)(?:-1)?)\.web\.telegram\.org$/i;
+
+export type WebSocketLocationLike = {
+  protocol: string;
+  host: string;
+};
+
+export function buildWebSocketUrl(
+  ip: string,
+  port: number,
+  isTestServer?: boolean,
+  isPremium?: boolean,
+  proxyPath = '',
+  locationLike?: WebSocketLocationLike,
+) {
+  const endpointSuffix = `apiws${isTestServer ? '_test' : ''}${isPremium ? '_premium' : ''}`;
+  const trimmedProxyPath = proxyPath.trim().replace(/\/+$/, '');
+  const dcHostMatch = trimmedProxyPath ? ip.match(TG_WS_HOST_RE) : undefined;
+
+  if (trimmedProxyPath && dcHostMatch && locationLike?.host) {
+    const normalizedProxyPath = trimmedProxyPath.startsWith('/') ? trimmedProxyPath : `/${trimmedProxyPath}`;
+    const wsProtocol = locationLike.protocol === 'https:' ? 'wss:' : 'ws:';
+    const dcSubdomain = dcHostMatch[1].toLowerCase();
+    return `${wsProtocol}//${locationLike.host}${normalizedProxyPath}/${dcSubdomain}/${endpointSuffix}`;
+  }
+
+  if (port === 443) {
+    return `wss://${ip}:${port}/${endpointSuffix}`;
+  } else {
+    return `ws://${ip}:${port}/${endpointSuffix}`;
+  }
+}
 
 const closeError = new Error('WebSocket was closed');
 // As in WebK: Chrome opens one WebSocket at a time to an IP address, and the data centers share addresses,
@@ -81,11 +115,8 @@ export default class PromisedWebSockets {
   }
 
   getWebSocketLink(ip: string, port: number, isTestServer?: boolean, isPremium?: boolean) {
-    if (port === 443) {
-      return `wss://${ip}:${port}/apiws${isTestServer ? '_test' : ''}${isPremium ? '_premium' : ''}`;
-    } else {
-      return `ws://${ip}:${port}/apiws${isTestServer ? '_test' : ''}${isPremium ? '_premium' : ''}`;
-    }
+    const locationLike = typeof globalThis.location !== 'undefined' ? globalThis.location : undefined;
+    return buildWebSocketUrl(ip, port, isTestServer, isPremium, WS_PROXY_PATH, locationLike);
   }
 
   connect(port: number, ip: string, isTestServer = false, isPremium = false) {

@@ -1,7 +1,7 @@
 import {
   memo, useLayoutEffect, useMemo, useRef, useState,
 } from '@teact';
-import { getActions } from '../../../global';
+import { getActions, getGlobal } from '../../../global';
 
 import type { GlobalState } from '../../../global/types';
 import type { FolderEditDispatch } from '../../../hooks/reducers/useFoldersReducer';
@@ -18,6 +18,13 @@ import {
 import buildClassName from '../../../util/buildClassName';
 import { getOrderKey, getPinnedChatsCount } from '../../../util/folderManager';
 import resetScroll from '../../../util/resetScroll';
+import {
+  isChatAllowedInCoupleMode,
+  isChatAlwaysAllowed,
+  openCoupleFocusModal,
+  updateCoupleFocusConfig,
+} from '../../../loveChat/coupleConfig';
+import { useCoupleFocus } from '../../../loveChat/useCoupleFocus';
 import { ARCHIVE_ANIMATION_ID } from './hooks';
 
 import usePeerStoriesPolling from '../../../hooks/polling/usePeerStoriesPolling';
@@ -32,6 +39,7 @@ import useLastCallback from '../../../hooks/useLastCallback';
 import usePreviousDeprecated from '../../../hooks/usePreviousDeprecated';
 import useOrderDiff from './hooks/useOrderDiff';
 
+import Button from '../../ui/Button';
 import InfiniteScroll from '../../ui/InfiniteScroll';
 import Loading from '../../ui/Loading';
 import Archive from './Archive';
@@ -102,12 +110,30 @@ const ChatList = ({
     isAllFolder ? ALL_FOLDER_ID : isArchived ? ARCHIVED_FOLDER_ID : isSaved ? SAVED_FOLDER_ID : folderId!
   );
 
-  const shouldDisplayArchive = isAllFolder && canDisplayArchive && archiveSettings;
+  const coupleFocus = useCoupleFocus();
+  const shouldDisplayArchive = isAllFolder && canDisplayArchive && archiveSettings
+    && !(coupleFocus.enabled && coupleFocus.hideArchived);
 
   const folderOrderedIds = useFolderManagerForOrderedIds(resolvedFolderId);
   const unreadOrderedIds = useFolderManagerForUnreadOrderedIds(resolvedFolderId, !isUnreadOnly);
-  const orderedIds = isUnreadOnly ? unreadOrderedIds : folderOrderedIds;
-  usePeerStoriesPolling(orderedIds);
+  const rawOrderedIds = isUnreadOnly ? unreadOrderedIds : folderOrderedIds;
+  const orderedIds = useMemo(() => {
+    if (!rawOrderedIds || !coupleFocus.enabled || isSaved) {
+      return rawOrderedIds;
+    }
+    const global = getGlobal();
+    return rawOrderedIds.filter((id) => isChatAllowedInCoupleMode(id, global, coupleFocus));
+  }, [rawOrderedIds, coupleFocus, isSaved]);
+  usePeerStoriesPolling(coupleFocus.enabled && coupleFocus.hideStories ? undefined : orderedIds);
+
+  const currentUserId = getGlobal().currentUserId;
+  const shouldShowCoupleEmptyGuide = Boolean(
+    isMainList
+    && coupleFocus.enabled
+    && orderedIds
+    && !orderedIds.some((id) => !isChatAlwaysAllowed(id, currentUserId)),
+  );
+  const guideHeight = shouldShowCoupleEmptyGuide ? 148 : 0;
 
   const chatsHeight = (orderedIds?.length || 0) * CHAT_HEIGHT_PX;
   const archiveHeight = shouldDisplayArchive
@@ -181,7 +207,7 @@ const ChatList = ({
     containerRef,
     onOverscroll: handleShowStoryRibbon,
     onReset: handleHideStoryRibbon,
-    isDisabled: isSaved,
+    isDisabled: isSaved || (coupleFocus.enabled && coupleFocus.hideStories),
     isOverscrolled: isStoryRibbonShown,
   });
 
@@ -190,7 +216,9 @@ const ChatList = ({
 
     const pinnedCount = getPinnedChatsCount(resolvedFolderId) || 0;
     // The unread list skips read pinned chats, so its positions do not match the folder's
-    const pinnedIds = isUnreadOnly ? new Set(folderOrderedIds?.slice(0, pinnedCount)) : undefined;
+    const pinnedIds = (isUnreadOnly || coupleFocus.enabled)
+      ? new Set(folderOrderedIds?.slice(0, pinnedCount))
+      : undefined;
 
     return viewportIds!.map((id, i) => {
       const isPinned = pinnedIds ? pinnedIds.has(id) : viewportOffset + i < pinnedCount;
@@ -219,7 +247,7 @@ const ChatList = ({
     });
   }
 
-  const totalHeight = chatsHeight + archiveHeight + panesHeight;
+  const totalHeight = chatsHeight + archiveHeight + panesHeight + guideHeight;
 
   return (
     <InfiniteScroll
@@ -257,7 +285,7 @@ const ChatList = ({
       {viewportIds?.length ? (
         renderChats()
       ) : viewportIds && !viewportIds.length && !isSaved ? (
-        (
+        shouldShowCoupleEmptyGuide ? undefined : (
           <EmptyFolder
             folderId={folderId}
             folderType={folderType}
@@ -267,6 +295,30 @@ const ChatList = ({
         )
       ) : (
         <Loading key="loading" />
+      )}
+      {shouldShowCoupleEmptyGuide && (
+        <div
+          key="love-chat-guide"
+          className="love-chat-empty-banner"
+          style={noAbsolutePositioning
+            ? undefined
+            : `position: relative; top: ${chatsHeight + archiveHeight + panesHeight}px`}
+        >
+          <div className="love-chat-empty-title">专属白名单还没有伴侣或小窝群</div>
+          <div className="love-chat-empty-desc">
+            可打开设置直接勾选会话，或先切换为完整模式后右键/长按会话加入专属名单。
+          </div>
+          <div className="love-chat-empty-actions">
+            <Button size="tiny" onClick={openCoupleFocusModal}>管理专属名单</Button>
+            <Button
+              size="tiny"
+              color="translucent"
+              onClick={() => updateCoupleFocusConfig({ enabled: false })}
+            >
+              切换完整模式
+            </Button>
+          </div>
+        </div>
       )}
     </InfiniteScroll>
   );

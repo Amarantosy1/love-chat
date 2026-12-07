@@ -21,6 +21,8 @@ import { IS_MAC_OS } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
 import captureEscKeyListener from '../../../util/captureEscKeyListener';
 import { formatDateTime, secondsToDate } from '../../../util/localization/dateFormat';
+import { updateCoupleFocusConfig } from '../../../loveChat/coupleConfig';
+import { useCoupleFocus } from '../../../loveChat/useCoupleFocus';
 
 import useAppLayout from '../../../hooks/useAppLayout';
 import useConnectionStatus from '../../../hooks/useConnectionStatus';
@@ -109,6 +111,7 @@ const LeftMainHeader = ({
 
   const lang = useLang();
   const { isMobile } = useAppLayout();
+  const coupleFocus = useCoupleFocus();
 
   const areContactsVisible = content === LeftColumnContent.Contacts;
   const hasMenu = content === LeftColumnContent.ChatList;
@@ -211,7 +214,8 @@ const LeftMainHeader = ({
     ? lang('SearchFriends')
     : lang('Search');
 
-  const withStoryToggler = !isSearchFocused && !selectedSearchDate && !globalSearchChatId && !areContactsVisible;
+  const withStoryToggler = !isSearchFocused && !selectedSearchDate && !globalSearchChatId && !areContactsVisible
+    && !(coupleFocus.enabled && coupleFocus.hideStories);
 
   const searchContent = useMemo(() => {
     return (
@@ -284,6 +288,17 @@ const LeftMainHeader = ({
             canShow={withStoryToggler}
           />
         </SearchInput>
+        {!coupleFocus.enabled && (
+          <Button
+            round
+            ripple={!isMobile}
+            size="smaller"
+            color="translucent"
+            ariaLabel="返回情侣专属模式"
+            onClick={() => updateCoupleFocusConfig({ enabled: true })}
+            iconName="heart"
+          />
+        )}
         {isCurrentUserPremium && <StatusButton />}
         {hasPasscode && (
           <Button

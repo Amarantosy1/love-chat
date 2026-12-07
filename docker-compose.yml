@@ -1,0 +1,39 @@
+services:
+  love-chat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TELEGRAM_API_ID: ${TELEGRAM_API_ID}
+        TELEGRAM_API_HASH: ${TELEGRAM_API_HASH}
+        APP_TITLE: ${APP_TITLE:-Love Chat}
+        APP_NAME: ${APP_NAME:-Love Chat}
+        BASE_URL: ${BASE_URL:-https://chat.amarantosy.com/}
+        WS_PROXY_PATH: ${WS_PROXY_PATH:-/tg-ws}
+        VAPID_KEY: ${VAPID_KEY:-}
+        COUPLE_ALLOWED_IDS: ${COUPLE_ALLOWED_IDS:-}
+        COUPLE_ALLOWED_USERNAMES: ${COUPLE_ALLOWED_USERNAMES:-amarantosbot,love_diary_pzyzjq_bot,hermes_amarantosyy_bot,collect_amarantos_bot}
+    image: love-chat:latest
+    container_name: love-chat
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Shanghai
+    ports:
+      - "127.0.0.1:8096:8080"
+      - "100.90.167.97:8096:8080"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+          pids: 128
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

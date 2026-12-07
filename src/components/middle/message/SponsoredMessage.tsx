@@ -20,6 +20,7 @@ import {
 import { selectMessageDownloadableMedia } from '../../../global/selectors/media';
 import { IS_ANDROID } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
+import { useCoupleFocus } from '../../../loveChat/useCoupleFocus';
 import { renderTextWithEntities } from '../../common/helpers/renderTextWithEntities';
 import { preventMessageInputBlur } from '../helpers/preventMessageInputBlur';
 
@@ -78,9 +79,11 @@ const SponsoredMessage = ({
   } = getActions();
 
   const lang = useLang();
+  const coupleFocus = useCoupleFocus();
+  const isHiddenByCoupleFocus = coupleFocus.enabled && coupleFocus.hidePromosAndAds;
   const contentRef = useRef<HTMLDivElement>();
   const ref = useRef<HTMLDivElement>();
-  const shouldObserve = Boolean(message);
+  const shouldObserve = Boolean(message) && !isHiddenByCoupleFocus;
 
   const {
     observe: observeIntersection,
@@ -149,7 +152,7 @@ const SponsoredMessage = ({
 
   const hasWideMedia = hasMedia && (text?.text.length || 0) > MIN_MESSAGE_LENGTH_FOR_WIDE_MEDIA;
 
-  if (!message || !message.content) {
+  if (!message || !message.content || isHiddenByCoupleFocus) {
     return undefined;
   }
 

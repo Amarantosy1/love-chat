@@ -31,6 +31,11 @@ import { IS_MULTIACCOUNT_SUPPORTED, IS_TAURI } from '../../../util/browser/globa
 import { getPromptInstall } from '../../../util/installPrompt';
 import { switchPermanentWebVersion } from '../../../util/permanentWebVersion';
 import { getSystemTheme } from '../../../util/systemTheme';
+import {
+  openCoupleFocusModal,
+  updateCoupleFocusConfig,
+} from '../../../loveChat/coupleConfig';
+import { useCoupleFocus } from '../../../loveChat/useCoupleFocus';
 
 import useFlag from '../../../hooks/useFlag';
 import { useFolderManagerForUnreadCounters } from '../../../hooks/useFolderManager';
@@ -99,6 +104,7 @@ const LeftSideMenuItems = ({
     openWalletModal,
   } = getActions();
   const lang = useLang();
+  const coupleFocus = useCoupleFocus();
   const [isSwitchToWebKDialogOpen, openSwitchToWebKDialog, closeSwitchToWebKDialog] = useFlag();
 
   const animationLevelValue = animationLevel !== ANIMATION_LEVEL_MIN
@@ -175,6 +181,18 @@ const LeftSideMenuItems = ({
     openUrl({ url: FEEDBACK_URL });
   });
 
+  const handleToggleCoupleFocus = useLastCallback((e: React.SyntheticEvent<HTMLElement>) => {
+    e.stopPropagation();
+    updateCoupleFocusConfig({ enabled: !coupleFocus.enabled });
+  });
+
+  const handleOpenCoupleFocusModal = useLastCallback(() => {
+    openCoupleFocusModal();
+  });
+
+  const shouldHidePromos = coupleFocus.enabled && coupleFocus.hidePromosAndAds;
+  const shouldHideArchived = coupleFocus.enabled && coupleFocus.hideArchived;
+
   return (
     <>
       {IS_MULTIACCOUNT_SUPPORTED && currentUser && (
@@ -189,6 +207,25 @@ const LeftSideMenuItems = ({
         </>
       )}
       <MenuItem
+        icon="heart"
+        onClick={handleToggleCoupleFocus}
+      >
+        <span className="menu-item-name">情侣专属模式</span>
+        <Switcher
+          id="couple-focus-mode"
+          label="情侣专属模式"
+          checked={coupleFocus.enabled}
+          noAnimation
+        />
+      </MenuItem>
+      <MenuItem
+        icon="tools"
+        onClick={handleOpenCoupleFocusModal}
+      >
+        管理专属名单与通知
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem
         icon="user"
         onClick={handleSelectMyProfile}
       >
@@ -201,7 +238,7 @@ const LeftSideMenuItems = ({
       >
         {lang('MenuSavedMessages')}
       </MenuItem>
-      {archiveSettings.isHidden && (
+      {archiveSettings.isHidden && !shouldHideArchived && (
         <MenuItem
           icon="archive"
           onClick={onSelectArchived}
@@ -218,7 +255,7 @@ const LeftSideMenuItems = ({
       >
         {lang('MenuContacts')}
       </MenuItem>
-      {isWalletAvailable && (
+      {isWalletAvailable && !shouldHidePromos && (
         <MenuItem
           icon="gram-outline"
           onClick={handleOpenWallet}
@@ -268,36 +305,40 @@ const LeftSideMenuItems = ({
               <span className="menu-item-name capitalize">{lang('MenuUIFeaturesSwitch')}</span>
               <Toggle value={animationLevelValue} />
             </MenuItem>
-            <MenuSeparator />
-            <MenuItem
-              icon="help"
-              onClick={handleOpenTipsChat}
-            >
-              {lang('MenuTelegramFeatures')}
-            </MenuItem>
-            <MenuItem
-              icon="bug"
-              onClick={handleBugReportClick}
-            >
-              {lang('MenuReportBug')}
-            </MenuItem>
-            {IS_BETA && (
-              <MenuItem
-                icon="permissions"
-                onClick={handleChangelogClick}
-              >
-                {lang('MenuBetaChangelog')}
-              </MenuItem>
-            )}
-            {withOtherVersions && (
-              <MenuItem
-                icon="K"
-                isCharIcon
-                href={`${WEB_VERSION_BASE}k`}
-                onClick={handleSwitchToWebK}
-              >
-                {lang('MenuSwitchToK')}
-              </MenuItem>
+            {!shouldHidePromos && (
+              <>
+                <MenuSeparator />
+                <MenuItem
+                  icon="help"
+                  onClick={handleOpenTipsChat}
+                >
+                  {lang('MenuTelegramFeatures')}
+                </MenuItem>
+                <MenuItem
+                  icon="bug"
+                  onClick={handleBugReportClick}
+                >
+                  {lang('MenuReportBug')}
+                </MenuItem>
+                {IS_BETA && (
+                  <MenuItem
+                    icon="permissions"
+                    onClick={handleChangelogClick}
+                  >
+                    {lang('MenuBetaChangelog')}
+                  </MenuItem>
+                )}
+                {withOtherVersions && (
+                  <MenuItem
+                    icon="K"
+                    isCharIcon
+                    href={`${WEB_VERSION_BASE}k`}
+                    onClick={handleSwitchToWebK}
+                  >
+                    {lang('MenuSwitchToK')}
+                  </MenuItem>
+                )}
+              </>
             )}
             {canInstall && (
               <MenuItem

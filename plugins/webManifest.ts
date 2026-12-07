@@ -3,14 +3,16 @@ import type { Plugin } from 'vite';
 type Options = {
   id?: string;
   isProductionApp: boolean;
+  appName?: string;
 };
 
 const MANIFEST_FILE_NAME = 'site.webmanifest';
 const APPLE_MANIFEST_FILE_NAME = 'site_apple.webmanifest';
 const MANIFEST_ICON_SIZES = [192, 512];
 
-export default function buildWebManifestPlugin({ id, isProductionApp }: Options): Plugin {
+export default function buildWebManifestPlugin({ id, isProductionApp, appName }: Options): Plugin {
   const devSuffix = isProductionApp ? '' : '-dev';
+  const resolvedName = appName || (isProductionApp ? 'Love Chat' : 'Love Chat Beta');
   const maskableIcon = {
     src: `icon-maskable${devSuffix}-512x512.png`,
     sizes: '512x512',
@@ -18,8 +20,8 @@ export default function buildWebManifestPlugin({ id, isProductionApp }: Options)
     purpose: 'maskable',
   };
   const manifests = {
-    [MANIFEST_FILE_NAME]: buildManifest(id, isProductionApp, [...buildIcons(`icon${devSuffix}`), maskableIcon]),
-    [APPLE_MANIFEST_FILE_NAME]: buildManifest(id, isProductionApp, buildIcons(`icon-square${devSuffix}`)),
+    [MANIFEST_FILE_NAME]: buildManifest(id, resolvedName, [...buildIcons(`icon${devSuffix}`), maskableIcon]),
+    [APPLE_MANIFEST_FILE_NAME]: buildManifest(id, resolvedName, buildIcons(`icon-square${devSuffix}`)),
   };
 
   return {
@@ -45,15 +47,14 @@ export default function buildWebManifestPlugin({ id, isProductionApp }: Options)
   };
 }
 
-function buildManifest(id: string | undefined, isProductionApp: boolean, icons: object[]) {
-  const name = isProductionApp ? 'Telegram Web' : 'Telegram Web Beta';
-
+function buildManifest(id: string | undefined, name: string, icons: object[]) {
   return JSON.stringify({
     id,
     name,
     short_name: name,
-    description: 'Telegram is a cloud-based mobile and desktop messaging app with a focus on security and speed.',
+    description: 'Love Chat — 专属双人聊天客户端',
     start_url: './',
+    scope: './',
     icons,
     share_target: {
       action: './share/',
@@ -66,8 +67,8 @@ function buildManifest(id: string | undefined, isProductionApp: boolean, icons: 
         files: [{ name: 'files', accept: '*/*' }],
       },
     },
-    theme_color: '#ffffff',
-    background_color: '#ffffff',
+    theme_color: '#FAF6F0',
+    background_color: '#FAF6F0',
     display: 'standalone',
   }, undefined, 2);
 }
