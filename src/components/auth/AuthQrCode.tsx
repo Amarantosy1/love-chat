@@ -1,5 +1,5 @@
 import {
-  memo, useLayoutEffect, useRef,
+  memo, useEffect, useLayoutEffect, useRef, useState,
 } from '../../lib/teact/teact';
 import { getActions, withGlobal } from '../../global';
 
@@ -9,6 +9,7 @@ import { STRICTERDOM_ENABLED } from '../../config';
 import { disableStrict, enableStrict } from '../../lib/fasterdom/stricterdom';
 import { selectSharedSettings } from '../../global/selectors/sharedState';
 import buildClassName from '../../util/buildClassName';
+import { copyTextToClipboard } from '../../util/clipboard';
 import { loadAndChangeLanguage } from '../../util/localization';
 import { createStyledQrCode } from '../../util/qrCode/buildStyledQrCode';
 import { LOCAL_TGS_URLS } from '../common/helpers/animatedAssets';
@@ -55,6 +56,8 @@ const AuthCode = ({
   const suggestedLanguage = getSuggestedLanguage();
   const lang = useLang();
   const qrCodeRef = useRef<HTMLDivElement>();
+  const copyResetTimerRef = useRef<number>();
+  const [isCopied, setIsCopied] = useState(false);
 
   const isConnected = connectionState === 'connectionStateReady';
   const continueText = useLangString('AuthContinueOnThisLanguage', suggestedLanguage);
@@ -131,7 +134,32 @@ const AuthCode = ({
     loginWithPasskey();
   });
 
+  useEffect(() => () => {
+    if (copyResetTimerRef.current) {
+      window.clearTimeout(copyResetTimerRef.current);
+    }
+  }, []);
+
   const isAuthReady = state === 'authorizationStateWaitQrCode';
+  const qrLoginUrl = authQrCode?.token ? `${DATA_PREFIX}${authQrCode.token}` : undefined;
+
+  const handleOpenInTelegram = useLastCallback(() => {
+    if (!qrLoginUrl) return;
+    window.location.href = qrLoginUrl;
+  });
+
+  const handleCopyLoginLink = useLastCallback(() => {
+    if (!qrLoginUrl) return;
+    copyTextToClipboard(qrLoginUrl);
+    setIsCopied(true);
+    if (copyResetTimerRef.current) {
+      window.clearTimeout(copyResetTimerRef.current);
+    }
+    copyResetTimerRef.current = window.setTimeout(() => {
+      setIsCopied(false);
+      copyResetTimerRef.current = undefined;
+    }, 2500);
+  });
 
   return (
     <div id="auth-qr-form" className="custom-scroll">
@@ -173,6 +201,16 @@ const AuthCode = ({
           <li><span>{lang('LoginQRHelp2', undefined, { withNodes: true, withMarkdown: true })}</span></li>
           <li><span>{lang('LoginQRHelp3')}</span></li>
         </ol>
+        {isAuthReady && qrLoginUrl && (
+          <>
+            <Button className="auth-button" onClick={handleOpenInTelegram}>
+              在本机 Telegram 中确认登录
+            </Button>
+            <Button className="auth-button" isText onClick={handleCopyLoginLink}>
+              {isCopied ? '已复制登录链接（30 秒内有效）' : '复制登录链接（备用）'}
+            </Button>
+          </>
+        )}
         {isAuthReady && (
           <Button className="auth-button" isText onClick={handleReturnToAuthPhoneNumber}>
             {lang('LoginQRCancel')}
