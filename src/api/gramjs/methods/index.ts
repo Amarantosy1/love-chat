@@ -6,8 +6,8 @@ export {
 } from './client';
 
 export {
-  provideAuthPhoneNumber, provideAuthCode, provideAuthPassword, provideAuthRegistration, restartAuth, restartAuthWithQr,
-  restartAuthWithPasskey,
+  checkAuthQrCode, provideAuthPhoneNumber, provideAuthCode, provideAuthPassword, provideAuthRegistration, restartAuth,
+  restartAuthWithQr, restartAuthWithPasskey,
 } from './auth';
 
 export {

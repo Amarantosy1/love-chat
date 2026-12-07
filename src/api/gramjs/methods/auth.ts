@@ -80,6 +80,7 @@ export function onRequestQrCode(qrCode: { token: Uint8Array; expires: number }) 
   });
 
   return new Promise<void>((resolve, reject) => {
+    authController.resolve = resolve;
     authController.reject = reject;
   });
 }
@@ -153,6 +154,14 @@ export function provideAuthRegistration(registration: { firstName: string; lastN
   }
 
   authController.resolve([firstName, lastName]);
+}
+
+export function checkAuthQrCode() {
+  if (!authController.resolve) {
+    return;
+  }
+
+  authController.resolve(undefined);
 }
 
 export function restartAuth() {

@@ -269,6 +269,8 @@ async function signInUserWithQrCode(
   client: TelegramClient, apiCredentials: ApiCredentials, authParams: UserAuthParams,
 ): Promise<Api.TypeUser> {
   let isScanningComplete = false;
+  let completedResult: Api.auth.LoginTokenSuccess | Api.auth.LoginTokenMigrateTo | undefined;
+  let hasPasswordNeeded = false;
 
   const { apiId, apiHash } = apiCredentials;
   const exceptIds = authParams.accountIds?.map((id) => tryParseBigInt(id)).filter(Boolean) || [];
@@ -282,20 +284,41 @@ async function signInUserWithQrCode(
         break;
       }
 
-      const result = await client.invoke(new Api.auth.ExportLoginToken({
-        apiId,
-        apiHash,
-        exceptIds,
-      }));
+      let result: Api.auth.TypeLoginToken;
+      try {
+        result = await client.invoke(new Api.auth.ExportLoginToken({
+          apiId,
+          apiHash,
+          exceptIds,
+        }));
+      } catch (err: unknown) {
+        if (err instanceof RPCError && err.errorMessage === 'SESSION_PASSWORD_NEEDED') {
+          hasPasswordNeeded = true;
+          break;
+        }
+        if (err instanceof PasskeyLoginRequestedError
+          || (err instanceof Error && (err.message === 'RESTART_AUTH' || err.message === 'RESTART_AUTH_WITH_QR'))) {
+          throw err;
+        }
+        await sleep(1500);
+        continue;
+      }
+
+      if (result instanceof Api.auth.LoginTokenSuccess || result instanceof Api.auth.LoginTokenMigrateTo) {
+        completedResult = result;
+        break;
+      }
+
       if (!(result instanceof Api.auth.LoginToken)) {
         throw new Error('Unexpected');
       }
 
       const { token, expires } = result;
+      const waitMs = Math.max(1000, (expires - getServerTime()) * 1000);
 
       await Promise.race([
         authParams.qrCode({ token, expires }),
-        sleep((expires - getServerTime()) * 1000),
+        sleep(waitMs),
       ]);
     }
   })();
@@ -326,8 +349,12 @@ async function signInUserWithQrCode(
     isScanningComplete = true;
   }
 
+  if (hasPasswordNeeded) {
+    return signInWithPassword(client, apiCredentials, authParams);
+  }
+
   try {
-    const result2 = await client.invoke(new Api.auth.ExportLoginToken({
+    const result2 = completedResult ?? await client.invoke(new Api.auth.ExportLoginToken({
       apiId,
       apiHash,
       exceptIds,
